@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 - The country tooltip on the globe is one rounded box.
 
 ### Removed
+- The hover tilt on the 'How it works' cards on the home page.
 - Country borders on the globe and outlines around panels.
 
 ### Fixed

@@ -153,14 +153,14 @@ function Index() {
 						<p className="eyebrow text-center">How it works</p>
 						<h2 className="mt-3 text-center text-4xl sm:text-5xl">One globe for the whole crew</h2>
 						<div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-							{steps.map(({ icon: Icon, title, body }, i) => (
+							{steps.map(({ icon: Icon, title, body }, index) => (
 								<div
 									key={title}
-									className="rounded-3xl border-2 border-border bg-card/90 p-6 shadow-sticker backdrop-blur transition-transform hover:-rotate-1 hover:-translate-y-1"
+									className="rounded-3xl border-2 border-border bg-card/90 p-6 shadow-sticker backdrop-blur"
 								>
 									<div className="flex items-center justify-between">
 										<Icon className="h-6 w-6 text-sage" />
-										<span className="eyebrow">0{i + 1}</span>
+										<span className="eyebrow">0{index + 1}</span>
 									</div>
 									<h3 className="mt-6 text-xl">{title}</h3>
 									<p className="mt-2 text-sm leading-relaxed text-muted-foreground">{body}</p>
