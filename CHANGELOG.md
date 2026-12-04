@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 ### Changed
+- The favicon is the site logo (green circle with a globe) instead of the Lovable heart, with an icon for the iOS home screen.
 - Code follows the FDND conventions: tabs, single quotes, no semicolons and template literals, enforced by Prettier and ESLint.
 - The globe starts no higher than 420px on short screens, so it stays below the title.
 - The country tooltip on the globe is one rounded box.

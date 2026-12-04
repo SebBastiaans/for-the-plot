@@ -91,7 +91,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 		],
 		links: [
 			{ rel: 'stylesheet', href: appCss },
-			{ rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' },
+			// SVG for modern browsers, ICO as fallback, PNG for the iOS home screen
+			{ rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+			{ rel: 'icon', href: '/favicon.ico', sizes: '32x32 48x48 256x256' },
+			{ rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
 		],
 	}),
 	shellComponent: RootShell,
