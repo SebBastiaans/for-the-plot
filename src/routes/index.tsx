@@ -96,9 +96,11 @@ function Index() {
             <Button asChild className="mt-6"><Link to="/auth">Sign in to see our map</Link></Button>
           )}
         </div>
-        {/* Big globe: its center sits near the bottom of the first screen, so only the top half shows */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[135svh] overflow-hidden">
-        <div className="pointer-events-auto absolute left-1/2 top-[52svh] h-[min(150vw,1500px)] w-[min(150vw,1500px)] -translate-x-1/2 sm:top-[46svh] sm:h-[min(110vw,1300px)] sm:w-[min(110vw,1300px)]">
+        {/* Big globe: its center sits near the bottom of the first screen, so only the top half shows.
+            On short desktop screens it never starts above 420px, so it stays clear of the title. */}
+        {/* overflow-clip, not hidden: a hidden box can still be scrolled by the browser (focus, scroll restore), which pulled the globe up */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[135svh] overflow-clip">
+        <div className="pointer-events-auto absolute left-1/2 top-[52svh] h-[min(150vw,1500px)] w-[min(150vw,1500px)] -translate-x-1/2 sm:top-[max(46svh,420px)] sm:h-[min(110vw,1300px)] sm:w-[min(110vw,1300px)]">
           <ClientOnly fallback={<GlobeFallback />}>
             <Suspense fallback={<GlobeFallback />}>
               <Globe statuses={statuses} onCountryClick={(code) => navigate({ to: "/countries/$code", params: { code } })} />
