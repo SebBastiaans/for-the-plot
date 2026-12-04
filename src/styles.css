@@ -82,7 +82,7 @@
   --accent-foreground: oklch(0.17 0 0);
   --destructive: oklch(0.58 0.2 28);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0 0 0 / 10%);
+  --border: transparent; /* no outlines around panels */
   --input: oklch(0 0 0 / 16%);
   --ring: oklch(0.62 0.15 145);
   --moss: oklch(0.52 0.12 145);
@@ -93,10 +93,8 @@
   /* WebGL globe/map colors (hex, read at runtime) */
   --globe-visited: #4fbf63;
   --globe-planned: #f2a93b;
-  --globe-stroke: #d9ffd9;
   --globe-ocean: #7cc0ef;
   --globe-land: #cfe6bf;
-  --globe-border: #a99fc4;
   --globe-label: #2b3a2e;
   --map-line: #2f9e47;
   --map-style: light;
@@ -143,7 +141,7 @@
     --accent: oklch(0.28 0.02 145);
     --accent-foreground: oklch(0.97 0 0);
     --destructive: oklch(0.66 0.19 28);
-    --border: oklch(1 0 0 / 12%);
+    --border: transparent;
     --input: oklch(1 0 0 / 18%);
     --ring: oklch(0.8 0.15 145);
     --moss: oklch(0.62 0.12 145);
@@ -151,10 +149,8 @@
     --planned: oklch(0.82 0.14 75);
     --globe-visited: #7ee08a;
     --globe-planned: #f5bb55;
-    --globe-stroke: #e8ffe8;
     --globe-ocean: #1d4a72;
     --globe-land: #3f5e45;
-    --globe-border: #7a7396;
     --globe-label: #eef5ec;
     --map-line: #7ee08a;
     --map-style: dark;

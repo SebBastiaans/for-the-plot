@@ -13,10 +13,8 @@ function readColors() {
   return {
     visited: v("--globe-visited", "#7ee08a"),
     planned: v("--globe-planned", "#f5bb55"),
-    stroke: v("--globe-stroke", "#e8ffe8"),
     ocean: v("--globe-ocean", "#1d3b5c"),
     land: v("--globe-land", "#cfe6bf"),
-    border: v("--globe-border", "#a9b9a0"),
     label: v("--globe-label", "#2b3a2e"),
   };
 }
@@ -184,10 +182,7 @@ export default function Globe({
           return c ? alpha(c, 0.6) : "rgba(0,0,0,0)";
         }}
         polygonSideColor={() => "rgba(0,0,0,0)"}
-        polygonStrokeColor={(f: object) => {
-          const code = (f as Feature).properties.ISO_A2;
-          return statuses[code] ? colors.stroke : colors.border;
-        }}
+        polygonStrokeColor={() => null}
         polygonLabel={(f: object) => {
           const p = (f as Feature).properties;
           const s = statuses[p.ISO_A2];

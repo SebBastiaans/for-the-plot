@@ -176,7 +176,7 @@ function ImportPage() {
                     <label className="mt-3 block text-sm font-semibold">
                       Country
                       <select
-                        className="mt-1 block w-full rounded-full border border-border bg-background px-4 py-2 text-base"
+                        className="mt-1 block w-full rounded-full border border-input bg-background px-4 py-2 text-base"
                         value={code ?? ""}
                         onChange={(e) => setPicked((p) => ({ ...p, [s.start]: e.target.value }))}
                       >
@@ -203,7 +203,7 @@ function ImportPage() {
                   <p className="mt-1 font-semibold">{undated.length} {undated.length === 1 ? "item" : "items"} without a date</p>
                   <label className="mt-3 block text-sm font-semibold">
                     Add to trip
-                    <select className="mt-1 block w-full rounded-full border border-border bg-background px-4 py-2 text-base"
+                    <select className="mt-1 block w-full rounded-full border border-input bg-background px-4 py-2 text-base"
                       value={undatedTrip} onChange={(e) => setUndatedTrip(e.target.value)}>
                       <option value="">Pick a trip…</option>
                       {trips.map((t) => <option key={t.id} value={t.id}>{t.title} ({fmt(t.start_date)})</option>)}
@@ -211,7 +211,7 @@ function ImportPage() {
                   </label>
                   <label className="mt-3 block text-sm font-semibold">
                     Date (optional)
-                    <input type="date" className="mt-1 block w-full rounded-full border border-border bg-background px-4 py-2 text-base"
+                    <input type="date" className="mt-1 block w-full rounded-full border border-input bg-background px-4 py-2 text-base"
                       value={undatedDate} onChange={(e) => setUndatedDate(e.target.value)} />
                   </label>
                   <Button size="sm" className="mt-3" disabled={!!busy || !undatedTrip} onClick={() => addUndated(undatedTrip)}>
