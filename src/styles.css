@@ -199,6 +199,15 @@
   }
 }
 
+/* Country hover tooltip: one rounded box. Unlayered, so it beats the globe library's injected default box. */
+.globe-touch .float-tooltip-kap {
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: rgba(20, 20, 20, 0.92);
+  color: #fff;
+  font: 700 14px/1.35 Nunito, sans-serif;
+}
+
 @utility bg-hero {
   background: var(--gradient-hero);
 }

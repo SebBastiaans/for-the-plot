@@ -40,6 +40,7 @@ export default function Globe({
   const [size, setSize] = useState({ w: 800, h: 700 });
   const [hover, setHover] = useState<string | null>(null);
   const [colors, setColors] = useState(readColors);
+  const paused = useRef(false); // true from grab until 5s after release
 
   // follow the device's light/dark switch live
   useEffect(() => {
@@ -73,7 +74,7 @@ export default function Globe({
     const g = ref.current;
     if (!g) return;
     const c = g.controls();
-    c.autoRotate = true;
+    c.autoRotate = !paused.current; // don't restart the spin during the post-grab pause
     c.autoRotateSpeed = 0.5;
     c.enableZoom = false;
     g.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -85,8 +86,11 @@ export default function Globe({
     if (!g) return;
     const c = g.controls();
     let t: ReturnType<typeof setTimeout> | undefined;
-    const start = () => { clearTimeout(t); c.autoRotate = false; };
-    const end = () => { clearTimeout(t); t = setTimeout(() => (c.autoRotate = true), 5000); };
+    const start = () => { clearTimeout(t); paused.current = true; c.autoRotate = false; };
+    const end = () => {
+      clearTimeout(t);
+      t = setTimeout(() => { paused.current = false; c.autoRotate = true; }, 5000);
+    };
     c.addEventListener("start", start);
     c.addEventListener("end", end);
     return () => { clearTimeout(t); c.removeEventListener("start", start); c.removeEventListener("end", end); };
@@ -191,7 +195,8 @@ export default function Globe({
               ? `${s.trips} trip${s.trips === 1 ? "" : "s"} · tap to open`
               : "Planned trip"
             : "Not crossed off yet";
-          return `<div style="font-family:Nunito,sans-serif;background:rgba(20,20,20,.92);padding:6px 12px;border-radius:14px;color:#fff;font-weight:700">${p.NAME}<br/><span style="opacity:.75;font-size:12px;font-weight:600">${sub}</span></div>`;
+          // the tooltip box itself is styled in styles.css (.globe-touch .float-tooltip-kap)
+          return `${p.NAME}<br/><span style="opacity:.75;font-size:12px;font-weight:600">${sub}</span>`;
         }}
         onPolygonHover={(f: object | null) => setHover(f ? (f as Feature).properties.ISO_A2 : null)}
         onPolygonClick={(f: object) => {
