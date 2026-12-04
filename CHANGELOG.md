@@ -14,5 +14,6 @@ All notable changes to this project will be documented in this file.
 - Country borders on the globe and outlines around panels.
 
 ### Fixed
+- The globe uses far less CPU: only crossed-off countries are drawn as shapes (hover finds the country from the pointer position instead), hovering no longer rebuilds the globe's layers, and country labels use fewer triangles.
 - The globe stays still for 5 seconds after you let go, also while hovering over countries.
 - The globe could be pulled up over the title when the browser scrolled its clipping box.

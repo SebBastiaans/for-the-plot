@@ -1,29 +1,42 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import GlobeGL, { type GlobeMethods } from 'react-globe.gl'
 import * as THREE from 'three'
+import { findCountryAt, type CountryFeature } from '@/lib/geo'
 
 export type CountryStatus = { status: 'visited' | 'planned'; trips: number }
 
-type Feature = { properties: { ISO_A2: string; NAME: string }; geometry: unknown }
+type Feature = CountryFeature
+type HoveredCountry = { code: string; name: string; x: number; y: number }
 
 function readColors() {
-	const css = getComputedStyle(document.documentElement)
-	const v = (n: string, f: string) => css.getPropertyValue(n).trim() || f
+	const styles = getComputedStyle(document.documentElement)
+	const token = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback
 	return {
-		visited: v('--globe-visited', '#7ee08a'),
-		planned: v('--globe-planned', '#f5bb55'),
-		ocean: v('--globe-ocean', '#1d3b5c'),
-		land: v('--globe-land', '#cfe6bf'),
-		label: v('--globe-label', '#2b3a2e'),
+		visited: token('--globe-visited', '#7ee08a'),
+		planned: token('--globe-planned', '#f5bb55'),
+		ocean: token('--globe-ocean', '#1d3b5c'),
+		land: token('--globe-land', '#cfe6bf'),
+		label: token('--globe-label', '#2b3a2e'),
 	}
 }
 
-/** hex (#rrggbb) + alpha → rgba() string */
-function alpha(hex: string, a: number) {
-	const h = hex.replace('#', '')
-	if (h.length !== 6) return hex
-	const n = parseInt(h, 16)
-	return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`
+/** hex (#rrggbb) + opacity → rgba() string */
+function withOpacity(hex: string, opacity: number) {
+	const digits = hex.replace('#', '')
+	if (digits.length !== 6) return hex
+	const value = parseInt(digits, 16)
+	return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${opacity})`
+}
+
+/** Rough center of a country: the average point of its largest outline. */
+function centerOf({ geometry }: Feature) {
+	const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+	const outline = polygons.reduce((largest, polygon) =>
+		polygon[0]!.length > largest[0]!.length ? polygon : largest,
+	)[0]!
+	const lng = outline.reduce((sum, point) => sum + point[0]!, 0) / outline.length
+	const lat = outline.reduce((sum, point) => sum + point[1]!, 0) / outline.length
+	return { lat, lng }
 }
 
 export default function Globe({
@@ -33,84 +46,90 @@ export default function Globe({
 	statuses: Record<string, CountryStatus>
 	onCountryClick: (code: string) => void
 }) {
-	const ref = useRef<GlobeMethods | undefined>(undefined)
-	const wrap = useRef<HTMLDivElement>(null)
+	const globeRef = useRef<GlobeMethods | undefined>(undefined)
+	const wrapperRef = useRef<HTMLDivElement>(null)
 	const [features, setFeatures] = useState<Feature[]>([])
-	const [size, setSize] = useState({ w: 800, h: 700 })
-	const [hover, setHover] = useState<string | null>(null)
+	const [size, setSize] = useState({ width: 800, height: 700 })
+	const [hovered, setHovered] = useState<HoveredCountry | null>(null)
 	const [colors, setColors] = useState(readColors)
 	const paused = useRef(false) // true from grab until 5s after release
+	const hoverFrame = useRef(0)
+	// kept in a ref so a new click handler from the page doesn't rebuild the globe
+	const onCountryClickRef = useRef(onCountryClick)
+	onCountryClickRef.current = onCountryClick
 
 	// follow the device's light/dark switch live
 	useEffect(() => {
-		const mq = window.matchMedia('(prefers-color-scheme: dark)')
-		const on = () => setColors(readColors())
-		mq.addEventListener('change', on)
-		return () => mq.removeEventListener('change', on)
+		const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+		const updateColors = () => setColors(readColors())
+		darkQuery.addEventListener('change', updateColors)
+		return () => darkQuery.removeEventListener('change', updateColors)
 	}, [])
 
 	useEffect(() => {
 		fetch('/data/countries.geojson')
-			.then((r) => r.json())
-			.then((d) => setFeatures(d.features))
+			.then((response) => response.json())
+			.then((data) => setFeatures(data.features))
 	}, [])
 
 	useEffect(() => {
-		const el = wrap.current
-		if (!el) return
-		const ro = new ResizeObserver(
-			([e]) => e && setSize({ w: e.contentRect.width, h: e.contentRect.height }),
+		const wrapper = wrapperRef.current
+		if (!wrapper) return
+		const resizeObserver = new ResizeObserver(
+			([entry]) =>
+				entry && setSize({ width: entry.contentRect.width, height: entry.contentRect.height }),
 		)
-		ro.observe(el)
+		resizeObserver.observe(wrapper)
 		// Let the mouse wheel scroll the page instead of zooming the globe.
-		const stop = (e: WheelEvent) => e.stopPropagation()
-		el.addEventListener('wheel', stop, { capture: true })
+		const stopWheel = (event: WheelEvent) => event.stopPropagation()
+		wrapper.addEventListener('wheel', stopWheel, { capture: true })
 		return () => {
-			ro.disconnect()
-			el.removeEventListener('wheel', stop, { capture: true })
+			resizeObserver.disconnect()
+			wrapper.removeEventListener('wheel', stopWheel, { capture: true })
+			cancelAnimationFrame(hoverFrame.current)
 		}
 	}, [])
 
 	useEffect(() => {
-		const g = ref.current
-		if (!g) return
-		const c = g.controls()
-		c.autoRotate = !paused.current // don't restart the spin during the post-grab pause
-		c.autoRotateSpeed = 0.5
-		c.enableZoom = false
-		g.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-	}, [hover, features])
+		const globe = globeRef.current
+		if (!globe) return
+		const controls = globe.controls()
+		controls.autoRotate = !paused.current // don't restart the spin during the post-grab pause
+		controls.autoRotateSpeed = 0.5
+		controls.enableZoom = false
+		globe.renderer().setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+	}, [features])
 
 	// stop spinning while grabbed, resume 5s after letting go
 	useEffect(() => {
-		const g = ref.current
-		if (!g) return
-		const c = g.controls()
-		let t: ReturnType<typeof setTimeout> | undefined
-		const start = () => {
-			clearTimeout(t)
+		const globe = globeRef.current
+		if (!globe) return
+		const controls = globe.controls()
+		let resumeTimer: ReturnType<typeof setTimeout> | undefined
+		const pause = () => {
+			clearTimeout(resumeTimer)
 			paused.current = true
-			c.autoRotate = false
+			controls.autoRotate = false
 		}
-		const end = () => {
-			clearTimeout(t)
-			t = setTimeout(() => {
+		const resumeLater = () => {
+			clearTimeout(resumeTimer)
+			resumeTimer = setTimeout(() => {
 				paused.current = false
-				c.autoRotate = true
+				controls.autoRotate = true
 			}, 5000)
 		}
-		c.addEventListener('start', start)
-		c.addEventListener('end', end)
+		controls.addEventListener('start', pause)
+		controls.addEventListener('end', resumeLater)
 		return () => {
-			clearTimeout(t)
-			c.removeEventListener('start', start)
-			c.removeEventListener('end', end)
+			clearTimeout(resumeTimer)
+			controls.removeEventListener('start', pause)
+			controls.removeEventListener('end', resumeLater)
 		}
 	}, [features])
 
 	// fixed camera distance so the globe fills its box and never changes size
 	useEffect(() => {
-		ref.current?.pointOfView({ lat: 25, lng: 10, altitude: 1.55 }, 0)
+		globeRef.current?.pointOfView({ lat: 25, lng: 10, altitude: 1.55 }, 0)
 	}, [features])
 
 	const material = useMemo(() => {
@@ -133,95 +152,122 @@ export default function Globe({
 		})
 	}, [colors.ocean])
 
-	// pulsing rings on every crossed-off country (centroid from the geometry's bbox)
-	const rings = useMemo(() => {
-		const out: { lat: number; lng: number; color: string }[] = []
-		for (const f of features) {
-			const s = statuses[f.properties.ISO_A2]
-			if (!s) continue
-			const g = f.geometry as { type: string; coordinates: number[][][] | number[][][][] }
-			const polys = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates) as number[][][][]
-			const ring = polys.reduce((a, b) => (b[0]!.length > a[0]!.length ? b : a))[0]!
-			const lng = ring.reduce((a, p) => a + p[0]!, 0) / ring.length
-			const lat = ring.reduce((a, p) => a + p[1]!, 0) / ring.length
-			out.push({ lat, lng, color: s.status === 'visited' ? colors.visited : colors.planned })
-		}
-		return out
-	}, [features, statuses, colors])
+	// Only crossed-off countries get a shape. Drawing an invisible shape for every
+	// other country cost ~95% of each frame; hover uses findCountryAt instead.
+	const crossedOff = useMemo(
+		() => features.filter((feature) => statuses[feature.properties.ISO_A2]),
+		[features, statuses],
+	)
 
-	// country names at their centroid, only for larger countries to keep it clean
-	const labels = useMemo(() => {
-		return features.flatMap((f) => {
-			const g = f.geometry as { type: string; coordinates: number[][][] | number[][][][] }
-			const polys = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates) as number[][][][]
-			const ring = polys.reduce((a, b) => (b[0]!.length > a[0]!.length ? b : a))[0]!
-			const lng = ring.reduce((a, p) => a + p[0]!, 0) / ring.length
-			const lat = ring.reduce((a, p) => a + p[1]!, 0) / ring.length
-			return [{ lat, lng, name: f.properties.NAME }]
-		})
-	}, [features])
+	// pulsing rings on every crossed-off country
+	const rings = useMemo(
+		() =>
+			crossedOff.map((feature) => ({
+				...centerOf(feature),
+				color:
+					statuses[feature.properties.ISO_A2]?.status === 'visited'
+						? colors.visited
+						: colors.planned,
+			})),
+		[crossedOff, statuses, colors],
+	)
 
-	const statusColor = (code: string) => {
-		const s = statuses[code]
-		return s ? (s.status === 'visited' ? colors.visited : colors.planned) : null
-	}
+	// every country's name at its center
+	const labels = useMemo(
+		() => features.map((feature) => ({ ...centerOf(feature), name: feature.properties.NAME })),
+		[features],
+	)
 
-	return (
-		<div
-			ref={wrap}
-			tabIndex={0}
-			aria-label="Interactive globe of the countries we've visited — drag to spin"
-			className="globe-touch h-full w-full cursor-grab rounded-full bg-transparent active:cursor-grabbing"
-		>
+	// The globe only re-renders when its own data changes, not on every hover:
+	// new accessor functions would make react-globe.gl rebuild its layers.
+	const globeElement = useMemo(
+		() => (
 			<GlobeGL
-				ref={ref}
-				width={size.w}
-				height={size.h}
+				ref={globeRef}
+				width={size.width}
+				height={size.height}
 				backgroundColor="rgba(0,0,0,0)"
 				globeMaterial={material}
 				showAtmosphere={false}
 				labelsData={labels}
-				labelText={(l: object) => (l as { name: string }).name}
+				labelText={(label: object) => (label as { name: string }).name}
 				labelSize={0.6}
 				labelDotRadius={0}
 				labelAltitude={0.004}
-				labelResolution={2}
+				labelResolution={1}
 				labelColor={() => colors.label}
 				ringsData={rings}
-				ringColor={(r: object) => (t: number) => alpha((r as { color: string }).color, 1 - t)}
+				ringColor={(ring: object) => (progress: number) =>
+					withOpacity((ring as { color: string }).color, 1 - progress)
+				}
 				ringMaxRadius={4}
 				ringPropagationSpeed={2}
 				ringRepeatPeriod={1400}
-				polygonsData={features}
+				polygonsData={crossedOff}
 				polygonsTransitionDuration={200}
-				polygonAltitude={(f: object) => {
-					const code = (f as Feature).properties.ISO_A2
-					return statuses[code] ? 0.004 : 0.001
-				}}
+				polygonAltitude={0.004}
 				polygonCapCurvatureResolution={1}
-				polygonCapColor={(f: object) => {
-					const c = statusColor((f as Feature).properties.ISO_A2)
-					return c ? alpha(c, 0.6) : 'rgba(0,0,0,0)'
-				}}
+				polygonCapColor={(feature: object) =>
+					withOpacity(
+						statuses[(feature as Feature).properties.ISO_A2]?.status === 'visited'
+							? colors.visited
+							: colors.planned,
+						0.6,
+					)
+				}
 				polygonSideColor={() => 'rgba(0,0,0,0)'}
 				polygonStrokeColor={() => null}
-				polygonLabel={(f: object) => {
-					const p = (f as Feature).properties
-					const s = statuses[p.ISO_A2]
-					const sub = s
-						? s.status === 'visited'
-							? `${s.trips} trip${s.trips === 1 ? '' : 's'} · tap to open`
-							: 'Planned trip'
-						: 'Not crossed off yet'
-					// the tooltip box itself is styled in styles.css (.globe-touch .float-tooltip-kap)
-					return `${p.NAME}<br/><span style="opacity:.75;font-size:12px;font-weight:600">${sub}</span>`
-				}}
-				onPolygonHover={(f: object | null) => setHover(f ? (f as Feature).properties.ISO_A2 : null)}
-				onPolygonClick={(f: object) => {
-					const code = (f as Feature).properties.ISO_A2
-					if (statuses[code]) onCountryClick(code)
-				}}
+				onPolygonClick={(feature: object) =>
+					onCountryClickRef.current((feature as Feature).properties.ISO_A2)
+				}
 			/>
+		),
+		[size, material, labels, rings, crossedOff, statuses, colors],
+	)
+
+	// Find the country under the pointer, at most once per frame.
+	const updateHovered = (event: PointerEvent<HTMLDivElement>) => {
+		const bounds = event.currentTarget.getBoundingClientRect()
+		const x = event.clientX - bounds.left
+		const y = event.clientY - bounds.top
+		cancelAnimationFrame(hoverFrame.current)
+		hoverFrame.current = requestAnimationFrame(() => {
+			const coordinates = globeRef.current?.toGlobeCoords(x, y)
+			const country = coordinates ? findCountryAt(features, coordinates) : null
+			setHovered(
+				country ? { code: country.properties.ISO_A2, name: country.properties.NAME, x, y } : null,
+			)
+		})
+	}
+
+	const clearHovered = () => {
+		cancelAnimationFrame(hoverFrame.current)
+		setHovered(null)
+	}
+
+	const hoveredStatus = hovered ? statuses[hovered.code] : undefined
+	const hoveredDetail = !hoveredStatus
+		? 'Not crossed off yet'
+		: hoveredStatus.status === 'visited'
+			? `${hoveredStatus.trips} trip${hoveredStatus.trips === 1 ? '' : 's'} · tap to open`
+			: 'Planned trip'
+
+	return (
+		<div
+			ref={wrapperRef}
+			tabIndex={0}
+			aria-label="Interactive globe of the countries we've visited — drag to spin"
+			className="globe-touch relative h-full w-full cursor-grab rounded-full bg-transparent active:cursor-grabbing"
+			onPointerMove={updateHovered}
+			onPointerLeave={clearHovered}
+		>
+			{globeElement}
+			{hovered && (
+				<div className="globe-tooltip" style={{ left: hovered.x, top: hovered.y }}>
+					{hovered.name}
+					<span className="globe-tooltip-detail">{hoveredDetail}</span>
+				</div>
+			)}
 		</div>
 	)
 }
