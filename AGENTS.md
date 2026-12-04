@@ -43,3 +43,15 @@ use the editor.
 - Trips belong to their creator (`trips.group_id` deprecated). Tagged people are `trip_members` rows: an insert trigger sets status (pending, or accepted for the creator or someone joining themselves), and invitees answer through `respond_to_trip`. A group shows the trips that pass its rule (`trip_counts_for_group`, mirrored by `qualifiesForGroup`), read through `group_trip_ids`. The "me" scope shows your own trips. Only participants (`is_trip_participant`) can add media and notes. Why: trips are personal and groups are derived from them.
 - Photo time/place (EXIF via exifr, read in the browser) auto-tags media to a stop/day (`src/lib/photos.ts`, `addMediaToTrip`); /import matches photos to trips by date and suggests new trips. Why: Instagram/Snapchat offer no API to read stories.
 - Trip details render through the shared `TripSection` (`src/components/TripDetails.tsx`), used by the country page (filtered to that country, links to `/trips/$id`) and the trip page. The edit page is un-nested (`trips.$id_.edit.tsx`). Why: one detail view everywhere.
+
+## Code conventions (FDND)
+This project follows the FDND conventions in `fdnd-code-conventies.md`. Why: school (FDND) project, graded against them.
+- Formatting is enforced by Prettier through ESLint (`npm run lint`): tabs, single quotes, no semicolons, double quotes for JSX/HTML attributes. Run `npm run format` before committing. Generated files (`src/integrations/`, `src/routeTree.gen.ts`, `supabase/`, `drizzle/`) are in `.prettierignore` and stay as generated.
+- JavaScript: `const` by default, `let` only when reassigned, never `var`; template literals instead of string concatenation (all enforced by ESLint); use object destructuring.
+- Names are meaningful, in English and written out (no new one-letter names like `g`, `c`, `f` outside tiny callbacks): camelCase in JS, kebab-case for CSS classes, custom properties and HTML ids. Rename short names in code you touch (boy scout rule).
+- Comment code that is not obvious.
+- Styling stays Tailwind utilities plus the tokens in `src/styles.css` (utility classes are allowed by the conventions); add plain CSS only for what utilities cannot express, nested and kebab-case.
+- Text: body text at least 16px with line-height 1.5.
+- Commits use conventional commits: `<type>[scope]: <description> [#issue]` with type build, chore, ci, docs, feat, fix, perf, refactor, style or test. Work happens on `main` (Lovable only syncs `main`, so no Git Flow develop branch).
+- Notable changes go into `CHANGELOG.md` under `[Unreleased]`.
+- Not applicable: the SvelteKit section (this is React/TanStack Start) and server-side data loading (data is read in the browser through RLS, see Project rules).
